@@ -14,7 +14,7 @@ try:
         if isolated:
             page.evaluate("""() => {const store={}; Object.defineProperty(window,'localStorage',{value:{getItem:k=>store[k]??null,setItem:(k,v)=>store[k]=String(v)}});window.fetch=async()=>({json:async()=>({ai:false})});}""");page.set_content((base/'Mochi_Demo.html').read_text())
         else:page.goto('http://127.0.0.1:8765')
-        page.wait_for_selector('#start',timeout=5000);page.locator('[data-grade="9"]').click();page.fill('#alias','S09');page.click('#start')
+        page.wait_for_selector('#start',timeout=5000);page.locator('[data-grade="9"]').click();page.fill('#studentId','S09');page.click('#start')
         def send(text):
             page.fill('#answer',text);page.click('#send');page.wait_for_function('!document.querySelector("#send") || !document.querySelector("#send").disabled',timeout=5000)
         def model():return page.evaluate('task().model')

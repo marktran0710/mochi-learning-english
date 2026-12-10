@@ -1,0 +1,21 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Mochi · Teacher dashboard</title><link rel="stylesheet" href="style.css">
+<style>
+.admin{max-width:1270px;margin:24px auto;padding:0 24px}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:18px 0}
+.card{background:var(--white);border:1px solid var(--line);border-radius:18px;padding:16px 18px}
+.card b{display:block;font-size:28px}
+.boards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:14px 0}
+.toolbar input,.toolbar select,.login input{padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--white)}
+table.sessions tbody tr{cursor:pointer}
+table.sessions tbody tr:hover td{background:#f4f7ef}
+.pill{display:inline-block;padding:2px 9px;border-radius:20px;font-size:12px;font-weight:700;background:var(--light);color:var(--green)}
+.pill.warn{background:#fff0e0;color:#a65a1c}.pill.off{background:#eee;color:#777}
+.login{max-width:380px;margin:80px auto;text-align:center}
+.transcript td{vertical-align:top}
+@media(max-width:900px){.cards{grid-template-columns:repeat(2,1fr)}.boards{grid-template-columns:1fr}}
+</style></head><body>
+<header class="top"><a class="brand" href="/" aria-label="Mochi home"><span class="mascot mini"><i></i><i></i><b></b></span><span>Mochi<span class="dot">.</span><small>TEACHER DASHBOARD</small></span></a><div class="topright"><span class="mode" id="live">● Auto refresh 10s</span><button class="ghost" id="logout" hidden>登出</button></div></header>
+<main id="admin" class="admin"></main>
+<dialog id="modal"><div id="modalContent"></div><button class="ghost close" id="closeModal">關閉</button></dialog>
+<script src="curriculum.js"></script><script src="admin.js"></script></body></html>

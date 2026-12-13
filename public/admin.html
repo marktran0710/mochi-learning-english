@@ -13,9 +13,22 @@ table.sessions tbody tr:hover td{background:#f4f7ef}
 .pill.warn{background:#fff0e0;color:#a65a1c}.pill.off{background:#eee;color:#777}
 .login{max-width:380px;margin:80px auto;text-align:center}
 .transcript td{vertical-align:top}
-@media(max-width:900px){.cards{grid-template-columns:repeat(2,1fr)}.boards{grid-template-columns:1fr}}
+.vizgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.viz{border:1px solid var(--line);border-radius:16px;padding:14px 16px;background:#fff;min-width:0}
+.viz h4{margin:0 0 2px;font-size:14px}.viz>p{margin:0 0 8px}.vsub{margin:10px 0 0;font-weight:700}
+.vsvg{width:100%;height:auto;display:block;overflow:visible}
+.vsvg text{font-family:inherit}.vt{font-size:11px;fill:var(--muted)}.vl{font-size:12px;fill:var(--ink)}.vnum{font-variant-numeric:tabular-nums}
+.vsvg [data-tip]{cursor:default;outline:none}.vsvg [data-tip]:focus-visible{outline:2px solid #e6a361}
+.vlegend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--ink);margin:4px 0 8px}
+.vlegend span{display:inline-flex;align-items:center;gap:6px}
+.sw{width:11px;height:11px;border-radius:3px;background:var(--c);display:inline-block}
+.sw.dot{border-radius:50%}.sw.diamond{transform:rotate(45deg) scale(.85);border-radius:1px}
+.sw.cross{background:none;position:relative}.sw.cross:before,.sw.cross:after{content:'';position:absolute;left:5px;top:-1px;width:2.5px;height:13px;background:var(--c);border-radius:2px;transform:rotate(45deg)}.sw.cross:after{transform:rotate(-45deg)}
+.viztip{position:fixed;z-index:50;pointer-events:none;background:#283b35;color:#fff;padding:8px 11px;border-radius:9px;font-size:12px;line-height:1.5;white-space:pre-line;max-width:300px;box-shadow:0 8px 24px #0003}
+.vizempty{padding:18px 0}
+@media(max-width:900px){.cards{grid-template-columns:repeat(2,1fr)}.boards{grid-template-columns:1fr}.vizgrid{grid-template-columns:1fr}}
 </style></head><body>
 <header class="top"><a class="brand" href="/" aria-label="Mochi home"><span class="mascot mini"><i></i><i></i><b></b></span><span>Mochi<span class="dot">.</span><small>TEACHER DASHBOARD</small></span></a><div class="topright"><span class="mode" id="live">● Auto refresh 10s</span><button class="ghost" id="logout" hidden>登出</button></div></header>
 <main id="admin" class="admin"></main>
 <dialog id="modal"><div id="modalContent"></div><button class="ghost close" id="closeModal">關閉</button></dialog>
-<script src="curriculum.js"></script><script src="admin.js"></script></body></html>
+<script src="curriculum.js"></script><script src="analytics.js"></script><script src="admin.js"></script></body></html>

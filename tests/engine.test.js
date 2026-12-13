@@ -27,6 +27,12 @@ for(const t of curriculum(7,1).tasks.slice(1)){E.record(s,t,t.model,E.assessLoca
  // keyword flag is stored on the result; still counts as passed.
  const s2=E.createSession(7,'S02');const t0=curriculum(7,0).tasks[0];const out=E.record(s2,t0,'I want a sandwich',E.assessLocal('I want a sandwich',t0),'text','local');
  assert.equal(out.passed,true);assert.equal(out.keywords,false);E.finish(s2,t0,out.passed,false,out.keywords);assert.equal(s2.results[0].keywords,false);assert.equal(s2.results[0].passed,true);
+ // practice: right meaning without keywords -> retry (not finished); with keywords -> finished.
+ {const sp=E.createSession(7,'S03');sp.phase=1;const tp=curriculum(7,1).tasks[0];
+  const r1=E.record(sp,tp,'I want a burger',E.assessLocal('I want a burger',tp),'text','local');
+  assert.equal(r1.finished,false);assert.equal(r1.keywordsMissing,true);assert.deepEqual(r1.missing,['please']);assert.equal(sp.retries,1);
+  const r2=E.record(sp,tp,'A burger, please',E.assessLocal('A burger, please',tp),'text','local');
+  assert.equal(r2.finished,true);assert.equal(r2.passed,true);assert.equal(r2.keywords,true);}
  // ranking qualification
  assert.equal(E.qualifies(s),true);const s3=JSON.parse(JSON.stringify(s));s3.results[0].skipped=true;assert.equal(E.qualifies(s3),false);
  const s4=JSON.parse(JSON.stringify(s));s4.results.find(r=>r.phase===2).passed=false;assert.equal(E.qualifies(s4),false);

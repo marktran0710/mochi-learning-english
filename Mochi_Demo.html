@@ -28,27 +28,58 @@ const banks = {
     {name:'Maple Café', food:'pizza', drink:'apple juice', extra:'soup', price:8, ingredient:'cheese'}
   ]
 };
+
+const menuAdditions = {
+  'Sunny Café': [
+    { name: 'chicken wrap', category: 'meal', price: 7 },
+    { name: 'tomato soup', category: 'side', price: 4 },
+    { name: 'water', category: 'drink', price: 1 }
+  ],
+  'Mochi Bistro': [
+    { name: 'chicken nuggets', category: 'meal', price: 6 },
+    { name: 'onion rings', category: 'side', price: 4 },
+    { name: 'iced tea', category: 'drink', price: 3 }
+  ],
+  'Maple Café': [
+    { name: 'grilled chicken', category: 'meal', price: 10 },
+    { name: 'fruit cup', category: 'side', price: 4 },
+    { name: 'milk', category: 'drink', price: 2 }
+  ]
+};
+
 const cap = s => s[0].toUpperCase()+s.slice(1);
 const article = s => /^[aeiou]/.test(s)?'an':'a';
 function curriculum(grade,phase){
  const m=banks[grade][phase]; const f=m.food,d=m.drink,e=m.extra,i=m.ingredient; const a=article(f), b=['pasta','soup','fries'].includes(e)?'some':article(e); 
+ const displayedItems = [
+  { name: f, category: 'meal', price: m.price },
+  { name: e, category: e==='pasta'?'meal':'side', price: m.price + 1 },
+  { name: d, category: 'drink', price: 3 },
+  ...menuAdditions[m.name]
+ ];
+ const mealItems = [...new Set(displayedItems.filter(x=>x.category==='meal').map(x=>x.name))];
+ const drinkItems = [...new Set(displayedItems.filter(x=>x.category==='drink').map(x=>x.name))];
+ const availableReplacements = displayedItems
+  .filter(x=>x.category!=='drink'&&x.name!==f)
+  .map(x=>x.name);
+ const targetGroups = (items, ...features) => [[...items], ...features];
  // target: keyword groups the learner is encouraged to use (each group = accepted alternatives). Meaning decides pass/retry; target only adds feedback.
  const task=(id,title,goal,prompt,keywords,starter,frame,model,requirements,concept,target)=>({id,title,goal,prompt,keywords,starter,frame,model,requirements,concept,target});
- const order=task('order','Order a meal',`用英文禮貌地點一份 ${f}。`,'Hi! Welcome! What would you like to eat?',`${f} · please`,'I would like…',`I would like ${a} ___, please.`,`I would like ${a} ${f}, please.`,{kind:'order',item:f},'Which meal on the menu do you want?',[[f],['please']]);
+ const order=task('order','Order a meal','從菜單選一份餐點，並用英文禮貌點餐。','Hi! Welcome! What would you like to eat?',`${mealItems.join(' / ')} · please`,'I would like…',`I would like ${a} ___, please.`,`I would like ${a} ${f}, please.`,{kind:'order',items:mealItems,otherItems:displayedItems,slot:'meal',nextStep:grade===7?'You can choose a drink in the next step.':''},'Which meal on the menu do you want?',targetGroups(mealItems,['please']));
  let tasks;
  if(grade===7) tasks=[order,
- task('drink','Choose a drink',`點一杯 ${d}。`,'Great! What would you like to drink?',`${d} · please`,'Can I have…','Can I have ___, please?',`Can I have ${d}, please?`,{kind:'order',item:d},'Which drink would you choose?',[[d],['please']]),
- task('confirm','Confirm the order','確認餐點與飲料都正確。',`So, ${a} ${f} and ${d}. Is that right?`,'yes · right','Yes, that…','Yes, that is ___.','Yes, that is right.',{kind:'confirm'},'Is the order the same as your choice?',[['yes'],['right','correct']])];
+ task('drink','Choose a drink','從菜單選一杯飲料。','Great! What would you like to drink?',`${drinkItems.join(' / ')} · please`,'Can I have…','Can I have ___, please?',`Can I have ${d}, please?`,{kind:'order',items:drinkItems,otherItems:displayedItems,slot:'drink'},'Which drink would you choose?',targetGroups(drinkItems,['please'])),
+ task('confirm','Confirm the order','確認你點的餐點與飲料。','So, your order is ready. Is that right?','yes · right','Yes, that…','Yes, that is ___.','Yes, that is right.',{kind:'confirm'},'Is the order the same as your choice?',[['yes'],['right','correct']])];
  if(grade===8) tasks=[
- task('quantity','Order two meals',`點兩份 ${f}。`,'Hello! What would you like to order?',`two · ${f}`,'I would like…',`I would like ___ ${f==='sandwich'?'sandwiches':f+'s'}, please.`,`I would like two ${f==='sandwich'?'sandwiches':f+'s'}, please.`,{kind:'quantity',item:f},'How many meals do you need?',[['two','2'],[f]]),
- task('price','Ask the price',`詢問 ${f} 的價格。`,'Anything you would like to know about the meal?','how much · price','How much…',`How much is the ___?`,`How much is the ${f}?`,{kind:'price',item:f},'What question asks about money?',[['how much','price']]),
+ task('quantity','Order two meals','從菜單選一份餐點並點兩份。','Hello! What would you like to order?',`two · ${mealItems.join(' / ')}`,'I would like…','I would like two ___, please.',`I would like two ${f==='sandwich'?'sandwiches':f+'s'}, please.`,{kind:'quantity',items:mealItems,quantity:2,slot:'meal'},'How many meals do you need?',targetGroups(['two','2'],mealItems)),
+ task('price','Ask the price','詢問你所點餐點的價格。','Anything you would like to know about the meal?','how much · price · cost','How much…','How much does it cost?','How much does the meal cost?',{kind:'price'},'What question asks about money?',[['how much','price','cost']]),
  task('request','Make a special request',`要求不要加 ${i}。`,`The meal comes with ${i}. Any special requests?`,`without · no · ${i}`,'Could I have it…','Could I have it without ___?',`Could I have it without ${i}?`,{kind:'without',item:i},'Which ingredient do you want to leave out?',[['without','no'],[i]]),
- task('confirm','Confirm the order','確認兩份餐點與特殊需求。',`Two ${f==='sandwich'?'sandwiches':f+'s'} without ${i}, please confirm.`,'yes · correct','Yes, that…','Yes, that is ___.','Yes, that is correct.',{kind:'confirm'},'Does this match your request?',[['yes'],['correct','right']])];
+ task('confirm','Confirm the order','確認餐點數量與特殊需求。','Please confirm your order.','yes · correct','Yes, that…','Yes, that is ___.','Yes, that is correct.',{kind:'confirm'},'Does this match your request?',[['yes'],['correct','right']])];
  if(grade===9) tasks=[order,
- task('alternative','Handle sold-out food',`原本的 ${f} 售完，改點 ${e}。`,`I'm sorry, the ${f} is sold out. Would you like something else?`,`${e} · instead`,'Could I have…',`Could I have ${b} ___ instead?`,`Could I have ${b} ${e} instead?`,{kind:'alternative',item:e},'Which available dish can replace the sold-out meal?',[[e],['instead']]),
- task('request','Clarify a special request',`確認替代餐點不要加 ${i}。`,`The ${e} comes with ${i}. How would you like it?`,`without · ${i}`,'Could you make it…','Could you make it without ___?',`Could you make it without ${i}?`,{kind:'without',item:i},'What should the kitchen remove?',[['without'],[i]]),
- task('confirm','Confirm and close','確認新餐點，並禮貌結束對話。',`That's ${b} ${e} without ${i}. Is everything correct?`,'yes · thank you','Yes, that…','Yes, that is right. ___ you!','Yes, that is right. Thank you!',{kind:'close'},'How can you confirm and thank the waiter?',[['yes'],['thank you','thanks']])];
- return {menu:m,tasks};
+ task('alternative','Handle sold-out food',`原本的 ${f} 售完，從菜單選一項替代餐點。`,`I'm sorry, the ${f} is sold out. Would you like something else?`,`${availableReplacements.join(' / ')} · instead`,'Could I have…',`Could I have ___ instead?`,`Could I have ${b} ${e} instead?`,{kind:'alternative',items:availableReplacements,exclude:[f],slot:'replacement'},'Which available dish can replace the sold-out meal?',targetGroups(availableReplacements,['instead'])),
+ task('request','Clarify a special request',`要求替代餐點不要加 ${i}。`,`The ${e} comes with ${i}. How would you like it?`,`without · ${i}`,'Could you make it…','Could you make it without ___?',`Could you make it without ${i}?`,{kind:'without',item:i},'What should the kitchen remove?',[['without'],[i]]),
+ task('confirm','Confirm and close','確認替代餐點與特殊要求，並禮貌結束對話。','Please confirm your order.','yes · thank you','Yes, that…','Yes, that is right. ___ you!','Yes, that is right. Thank you!',{kind:'close'},'How can you confirm and thank the waiter?',[['yes'],['thank you','thanks']])];
+ return { menu: { ...m, items: displayedItems }, tasks };
 }
 if(typeof module!=='undefined')module.exports={curriculum};
 </script><script>// Deterministic assessment and scaffolding. No answer is revealed in levels 0–3.
@@ -78,32 +109,75 @@ function findPhrase(words,phrase){
  return -1;
 }
 const NEGATORS=new Set(['no','not',"don't",'dont','never','without',"doesn't","won't",'hate','nothing']);
-// True when a negation word appears in the few words before the item ("I don't want the burger").
-function negatedAt(words,i){for(let k=Math.max(0,i-4);k<i;k++)if(NEGATORS.has(words[k]))return true;return false;}
+// A contrastive clause starts a new scope: "No burger, but lemonade" still requests lemonade.
+function negatedAt(words,i){
+ let start=Math.max(0,i-4);
+ for(let k=start;k<i;k++)if(['but','however','actually'].includes(words[k]))start=k+1;
+ return words.slice(start,i).some(w=>NEGATORS.has(w));
+}
+function itemOptions(requirements={}){
+ const raw=Array.isArray(requirements.items)?requirements.items:requirements.item?[requirements.item]:[];
+ return raw.map(x=>typeof x==='string'?{name:x}:x).filter(x=>x&&typeof x.name==='string');
+}
+function matchAllowedItem(text,requirements={}){
+ const words=normalize(text).split(' ');
+ const matches=itemOptions(requirements).map(item=>({...item,index:findPhrase(words,item.name)})).filter(x=>x.index>=0);
+ return {matches,selected:matches.find(x=>!negatedAt(words,x.index))||null,words};
+}
+function wrongCategoryChoice(text,requirements={}){
+ if(requirements.kind!=='order'||!requirements.slot||!requirements.otherItems)return null;
+ if(matchAllowedItem(text,requirements).selected)return null;
+ const {matches,words}=matchAllowedItem(text,{items:requirements.otherItems});
+ return matches.find(x=>x.category&&x.category!==requirements.slot&&!negatedAt(words,x.index))||null;
+}
+function isDrinkDecline(text){
+ const s=normalize(text);
+ return /^(no|no thanks|no thank you|nope|nah)( please)?$/.test(s)||/^i (do not|don't|dont) want (a )?drink$/.test(s);
+}
+function correctionChoice(text,requirements={}){
+ const {matches,words}=matchAllowedItem(text,requirements);
+ const positive=matches.filter(x=>!negatedAt(words,x.index));
+ const to=words.lastIndexOf('to');
+ const afterTo=positive.filter(x=>x.index>to);
+ if(to>=0&&afterTo.length)return afterTo[0];
+ const instead=words.indexOf('instead');
+ const beforeInstead=positive.filter(x=>x.index<instead);
+ if(instead>=0&&beforeInstead.length)return beforeInstead.at(-1);
+ return positive.at(-1)||matches.find(x=>x.category==='ingredient')||null;
+}
+function disagreesWithOrder(text){
+ const s=normalize(text);
+ return (/^(no|nope|nah)\b/.test(s)&&!/^no problem\b/.test(s))||/\b(not(?: quite)? (?:right|correct)|isn't (?:right|correct)|is not (?:right|correct)|not the (?:right|correct)|not what i (?:ordered|asked for)|wrong|incorrect|change|replace|switch|instead|mistake)\b/.test(s);
+}
 const UNSURE=/^(i (do not|don't|dont) know|idk|no idea|help|not sure|i am not sure|i'm not sure|dunno|i don't understand|what|\?)$/;
 const AFFIRM=/\b(yes|yeah|yep|yup|ya|sure|correct|right|exactly|perfect|ok|okay|alright|absolutely|definitely|of course|sounds good|that's it|that is it|that's all|good|great|fine)\b/;
-const DENY=/^(no|nope|nah)\b(?! problem)|\b(not (right|correct|good|ok|okay|it)|isn't (right|correct)|is not (right|correct)|wrong|incorrect|change|mistake)\b/;
+const DENY=/^(no|nope|nah)\b(?! problem)|\b(not(?: quite)? (right|correct|good|ok|okay|it)|not the (right|correct)|not what i (ordered|asked for)|isn't (right|correct)|is not (right|correct)|wrong|incorrect|change|replace|switch|instead|mistake)\b/;
 const THANKS=/\b(thank|thanks|thankyou|thx|appreciate)\b/;
-const PRICE=/\b(how much|price|prices|cost|costs|how many dollars|expensive|cheap)\b/;
+const PRICE=/\b(how much|how many dollars|what(?:'s| is) (?:the )?(?:[a-z]+ ){0,3}(?:price|cost)|what does (?:the |a |an )?(?:[a-z]+ ){0,3}cost|(?:can|could) you tell me (?:the )?(?:price|cost)(?: of)?|do you know (?:the )?(?:price|cost) of)\b/;
 const EXCLUDE=/\b(without|no|hold|leave|remove|skip|don't|dont|do not|not|allergic|minus|take out|take off|except)\b/;
 const NUMBERS=/\b(one|three|four|five|six|1|3|4|5|6)\b/;
 function assessLocal(text,task){
  const s=normalize(text), r=task.requirements, words=s?s.split(' '):[];
  if(!/[a-z]/.test(s) || UNSURE.test(s))return {result:'retry',code:'unsure'};
- const at=r.item?findPhrase(words,r.item):-1, hasItem=at>=0;
+ const itemMatch=matchAllowedItem(text,r), hasItem=itemMatch.matches.length>0;
+ let selected=itemMatch.selected;
  switch(r.kind){
  case 'order':
  case 'alternative':
+ case 'update':
   if(!hasItem)return {result:'retry',code:'item'};
-  if(negatedAt(words,at))return {result:'retry',code:'meaning'};
+  selected=selected||itemMatch.matches.find(x=>x.category==='ingredient')||null;
+  if(!selected)return {result:'retry',code:'meaning'};
   break;
  case 'quantity':
   if(!hasItem)return {result:'retry',code:'item'};
-  if(negatedAt(words,at))return {result:'retry',code:'meaning'};
+  if(!selected)return {result:'retry',code:'meaning'};
   if(!/\b(two|2|couple|pair)\b/.test(s)||NUMBERS.test(s))return {result:'retry',code:'quantity'};
   break;
  case 'price':
   if(!PRICE.test(s))return {result:'retry',code:'price'};
+  const mentioned=matchAllowedItem(text,{items:r.otherItems||r.items}).matches.find(x=>!negatedAt(words,x.index));
+  if(mentioned&&(r.item?mentioned.name!==r.item:!itemOptions(r).some(x=>x.name===mentioned.name)))return {result:'retry',code:'item'};
   break;
  case 'without':
   if(!hasItem)return {result:'retry',code:'item'};
@@ -113,23 +187,94 @@ function assessLocal(text,task){
   if(DENY.test(s)||!AFFIRM.test(s))return {result:'retry',code:'confirm'};
   break;
  case 'close':
-  if(DENY.test(s)||!(AFFIRM.test(s)||THANKS.test(s)&&!/\bno\b/.test(s)))return {result:'retry',code:'confirm'};
+  if(DENY.test(s)||!AFFIRM.test(s))return {result:'retry',code:'confirm'};
   if(!THANKS.test(s))return {result:'retry',code:'thanks'};
   break;
  }
- return {result:'pass',code:'ok'};
+ return {result:'pass',code:'ok',matchedItem:selected?.name||null,matchedCategory:selected?.category||null};
 }
 // Returns the target keyword groups the learner did not use, e.g. ['please'] or ['without / no'].
 function targetCheck(text,task){
  const words=normalize(text).split(' ');
  return (task.target||[]).filter(group=>!group.some(k=>findPhrase(words,k)>=0)).map(group=>group.join(' / '));
 }
+
+function extraMenuItems(text, grade, phase) {
+  const menu = curriculum(grade, phase).menu;
+  const words = normalize(text).split(' ');
+  const items = menu.items || [
+    { name: menu.food, category: 'meal' },
+    { name: menu.extra, category: 'side' },
+    { name: menu.drink, category: 'drink' }
+  ];
+  return items
+    .filter(item => item.category !== 'drink')
+    .map(item => item.name)
+    .map(name => ({ name, index: name ? findPhrase(words, name) : -1 }))
+    .filter(item => item.index >= 0 && !negatedAt(words, item.index))
+    .map(item => item.name);
+}
+
+function pluralMealName(name){
+ const forms={sandwich:'sandwiches',burger:'burgers',pizza:'pizzas',taco:'tacos','chicken wrap':'chicken wraps','chicken nuggets':'chicken nuggets','grilled chicken':'portions of grilled chicken',pasta:'portions of pasta'};
+ return forms[name]||(/s$/.test(name)?name:name+'s');
+}
+
 const feedback={unsure:'That’s okay. Let’s work on one small step.',item:'Check the menu and focus on the requested item.',meaning:'Check whether your sentence expresses the intended choice.',phrase:'Try expressing what you want as a request.',polite:'Try making your request more polite.',quantity:'Focus on the number of meals.',price:'Try asking a question about the price.',without:'Make it clear which ingredient you do not want.',confirm:'Focus on confirming whether the order is right.',thanks:'Add a polite closing.',grammar:'Check the sentence structure and try again.',ok:'Nice work! You completed this step.'};
+function taskFeedback(code,task,text=''){
+ const r=task.requirements||{};
+ if(code==='item'&&r.kind==='order'){
+  if(r.slot==='drink'&&isDrinkDecline(text)){
+   const choices=itemOptions(r).map(x=>x.name[0].toUpperCase()+x.name.slice(1)).join(' or ');
+   return `“No, thanks” politely declines a drink. This practice asks you to order one. Choose: ${choices}.`;
+  }
+  const mismatch=wrongCategoryChoice(text,r);
+  if(mismatch){
+   const label={meal:'meal',drink:'drink',side:'side dish'}[mismatch.category]||'menu item';
+   const expected=r.slot==='drink'?'drink':'meal';
+   const choices=itemOptions(r).map(x=>x.name[0].toUpperCase()+x.name.slice(1)).join(' or ');
+   const next=r.nextStep?` ${r.nextStep}`:'';
+   return `The menu lists “${mismatch.name[0].toUpperCase()+mismatch.name.slice(1)}” as a ${label}. This step asks for a ${expected}. Choose: ${choices}.${next}`;
+  }
+  return r.slot==='drink'?'Choose one drink shown on the menu.':'Choose one meal shown on the menu.';
+ }
+ if(code==='item'&&r.kind==='alternative')return 'Choose a different available item from the menu.';
+ if(code==='item'&&r.kind==='update')return 'Choose the item or ingredient you want to change.';
+ if(code==='quantity')return `Order ${r.quantity||2} of one meal shown on the menu.`;
+ if(code==='price')return `Ask how much${r.item?` the ${r.item}`:' it'} costs.`;
+ if(code==='without')return `Say which ingredient you want to leave out.`;
+ if(code==='confirm')return 'Tell me whether the order I repeated is right. If not, tell me what to change.';
+ return feedback[code]||feedback.grammar;
+}
 function partialFeedback(missing){return `Your meaning is clear — nice! Now try again using the target words: ${missing.join(', ')}.`;}
 const levels=['Independent','Keywords','Sentence starter','Fill-in frame','Worked example'];
-function createSession(grade,studentId){return {version:2,id:globalThis.crypto?.randomUUID?.()||String(Date.now())+Math.random().toString(36).slice(2),grade,studentId,alias:studentId,phase:0,index:0,level:0,peak:0,attempts:0,hints:0,retries:0,streak:0,events:[],results:[],messages:[],done:false,between:false,started:new Date().toISOString()};}
+function createSession(grade,studentId){return {version:3,id:globalThis.crypto?.randomUUID?.()||String(Date.now())+Math.random().toString(36).slice(2),grade,studentId,alias:studentId,phase:0,index:0,level:0,peak:0,attempts:0,hints:0,retries:0,streak:0,order:{},events:[],results:[],messages:[],done:false,between:false,started:new Date().toISOString()};}
 function supportText(task,level){return [task.concept,task.keywords,task.starter,task.frame,task.model][level];}
 function makeEvent(s,type,fields={}){s.events.push({time:new Date().toISOString(),phase:s.phase,task:s.index,type,...fields});}
+function saveOrderChoice(s,task,text,assessment){
+ const r=task.requirements||{},match=matchAllowedItem(text,r).selected;
+ if(!match)return null;
+ const menu=curriculum(s.grade,s.phase).menu;
+ const known=menu.items?.find(x=>x.name===match.name);
+ const category=match.category||known?.category;
+ s.order ||= {};
+ if(r.slot==='meal')s.order.meal=match.name;
+ if(r.slot==='drink'){s.order.drink=match.name;s.order.drinkStatus='selected';}
+ if(r.slot==='replacement')s.order.replacement=match.name;
+ if(r.quantity)s.order.quantity=r.quantity;
+ if(r.kind==='without'&&r.item)s.order.without=r.item;
+ return {name:match.name,category};
+}
+function applyOrderCorrection(s,match){
+ const menu=curriculum(s.grade,s.phase).menu;
+ const known=menu.items?.find(x=>x.name===match.name);
+ const category=match.category||known?.category||(match.name===menu.ingredient?'ingredient':null);
+ s.order ||= {};
+ if(category==='drink')s.order.drink=match.name;
+ else if(category==='ingredient')s.order.without=match.name;
+ else if(s.grade===9)s.order.replacement=match.name;
+ else s.order.meal=match.name;
+}
 function hint(s,task,reason='requested'){
  if(s.phase!==1||s.between||s.done||s.level>=4)return null;
  // Full worked example is only after an actual attempt and at least two failed attempts.
@@ -139,19 +284,62 @@ function hint(s,task,reason='requested'){
 }
 function record(s,task,text,assessment,source,mode){
  if(s.done||s.between)return null;
+ s.order ||= {};
+ if(task.id==='drink'&&isDrinkDecline(text)){s.order.drink=null;s.order.drinkStatus='declined';}
+ if(task.id==='confirm'&&s.phase===1&&disagreesWithOrder(text)){
+  s.order.awaitingCorrection=true;
+  s.attempts++;s.retries++;
+  makeEvent(s,'order_correction',{taskId:task.id,text,assessment:'retry',code:'confirm',level:s.level,source,mode});
+  return {finished:false,reprompt:true,dialogue:true,feedback:'Okay. Tell me what you would like to change.'};
+ }
+ if(task.id==='repair'){
+  const selected=correctionChoice(text,task.requirements);
+  if(!selected){s.attempts++;s.retries++;makeEvent(s,'order_correction_attempt',{taskId:task.id,text,assessment:'retry',code:'item',level:s.level,source,mode});return {finished:false,dialogue:true,feedback:'Choose the item or ingredient you want to change.'};}
+  s.attempts++;
+  applyOrderCorrection(s,selected);
+  s.order.awaitingCorrection=false;
+  makeEvent(s,'order_update',{taskId:task.id,text,selected:selected.name,source,mode});
+  return {finished:false,reprompt:true,dialogue:true,feedback:selected.category==='ingredient'?`Okay, I’ll leave out ${selected.name}. Let’s check the order again.`:`Okay, I changed the order to ${selected.name}. Let’s check it again.`};
+ }
  s.attempts++; const before=s.level;
  const passed=assessment.result==='pass', missing=passed?targetCheck(text,task):[];
- makeEvent(s,'attempt',{taskId:task.id,text,source,assessment:assessment.result,code:assessment.code,level:before,mode,keywords:passed?!missing.length:null,missing:missing.join('; ')});
+ const selected=passed?saveOrderChoice(s,task,text,assessment):null;
+ makeEvent(s,'attempt',{taskId:task.id,text,selected:selected?.name||'',source,assessment:assessment.result,code:assessment.code,level:before,mode,keywords:passed?!missing.length:null,missing:missing.join('; ')});
  // Pre/post-test: record only, no correctness feedback and no retry.
  if(s.phase!==1)return {finished:true,passed,keywords:passed?!missing.length:null,missing,feedback:'Response recorded.'};
  // Practice: the task is complete only when the meaning is right AND the target keywords are used.
- if(passed&&!missing.length)return {finished:true,passed:true,keywords:true,missing,feedback:feedback.ok};
+ if (passed && !missing.length) {
+  let successFeedback = feedback.ok;
+
+  if (task.id === 'drink') {
+    const extra = extraMenuItems(text, s.grade, s.phase);
+    successFeedback = `Good choice: ${selected?.name||task.requirements.items?.[0]||'that drink'}.`;
+
+    if (extra.length) {
+      successFeedback += ` You also mentioned ${extra.join(' and ')}; this question asks about the drink.`;
+    }
+
+    if (/\ba fries\b/i.test(text)) {
+      successFeedback += ' Grammar tip: say "some fries," not "a fries."';
+    }
+  } else if(task.requirements.kind==='quantity'&&selected)successFeedback=`Good job. You ordered ${task.requirements.quantity||2} ${pluralMealName(selected.name)}.`;
+  else if(['order','alternative'].includes(task.id)&&selected)successFeedback=`Nice choice: ${selected.name}.`;
+  else if(task.id==='confirm')successFeedback=task.requirements.kind==='close'?'Order confirmed. Thank you for closing politely.':'Order confirmed.';
+
+  return {
+    finished: true,
+    passed: true,
+    keywords: true,
+    missing,
+    feedback: successFeedback
+  };
+}
  s.retries++;
- if(passed){makeEvent(s,'keyword_retry',{taskId:task.id,missing:missing.join('; ')});return {finished:false,keywordsMissing:true,missing,feedback:partialFeedback(missing)};}
+ if(passed){makeEvent(s,'keyword_retry',{taskId:task.id,missing:missing.join('; ')});const h=s.retries>=2?hint(s,task,'target-language'):null;return {finished:false,keywordsMissing:true,missing,feedback:partialFeedback(missing),hint:h};}
  // Initial uncertainty or failed attempt triggers a concept check before lexical hints.
- if(s.retries===1 && s.level===0){makeEvent(s,'concept_check');return {finished:false,feedback:feedback[assessment.code],concept:task.concept};}
+ if(s.retries===1 && s.level===0){makeEvent(s,'concept_check');const concept=wrongCategoryChoice(text,task.requirements)||isDrinkDecline(text)?null:task.concept;return {finished:false,feedback:taskFeedback(assessment.code,task,text),concept};}
  // Subsequent failed attempts raise support; high support never escalates without bound.
- const h=hint(s,task,'adaptive'); return {finished:false,feedback:feedback[assessment.code]||feedback.grammar,hint:h};
+ const h=hint(s,task,'adaptive'); return {finished:false,feedback:taskFeedback(assessment.code,task,text),hint:h};
 }
 function finish(s,task,passed,skipped=false,keywords=null){
  const independent=passed&&s.peak===0&&s.attempts===1;
@@ -162,7 +350,7 @@ function finish(s,task,passed,skipped=false,keywords=null){
  s.level=0;s.peak=0;s.attempts=0;s.hints=0;s.retries=0;s.index++;
  if(s.index>=curriculum(s.grade,s.phase).tasks.length){if(s.phase===2){s.done=true;s.finished=new Date().toISOString();}else{s.between=true;}}
 }
-function nextPhase(s){if(!s.between||s.done)return;s.phase++;s.index=0;s.between=false;s.streak=0;makeEvent(s,'phase_start');}
+function nextPhase(s){if(!s.between||s.done)return;s.phase++;s.index=0;s.between=false;s.streak=0;s.order={};makeEvent(s,'phase_start');}
 function stats(s,phase){const rs=s.results.filter(x=>phase==null||x.phase===phase);return {total:rs.length,passed:rs.filter(x=>x.passed).length,independent:rs.filter(x=>x.independent).length,keywords:rs.filter(x=>x.passed&&x.keywords!==false).length,hints:rs.reduce((a,x)=>a+x.hints,0),attempts:rs.reduce((a,x)=>a+x.attempts,0)};}
 // Ranking rule: no skipped task anywhere and every transfer (phase 2) task passed.
 function qualifies(s){
@@ -180,24 +368,96 @@ function sync(){if(!ranking||!session?.studentId)return lastSync;const body=JSON
 function save(){if(!session)return;sync();try{localStorage.setItem(STORAGE,JSON.stringify(session));if(session.done){const all=read(ARCHIVE,[]).filter(x=>x.id!==session.id);all.push(session);localStorage.setItem(ARCHIVE,JSON.stringify(all));}}catch{storageError=true;}}
 function msg(role,text,extra={}){session.messages.push({role,text,phase:session.phase,time:new Date().toISOString(),...extra});}
 function cur(){return curriculum(session.grade,session.phase);}
-function task(){return cur().tasks[session.index];}
+function pluralOrderItem(item){return ({sandwich:'sandwiches',burger:'burgers',pizza:'pizzas',taco:'tacos','chicken wrap':'chicken wraps','chicken nuggets':'chicken nuggets','grilled chicken':'grilled chicken portions',pasta:'pasta portions'})[item]||(/s$/.test(item)?item:item+'s');}
+function orderItemPhrase(name,category){
+ if(category==='drink')return name;
+ if(['soup','tomato soup','fries','pasta','grilled chicken'].includes(name))return `some ${name}`;
+ if(/s$/.test(name))return name;
+ return `${/^[aeiou]/i.test(name)?'an':'a'} ${name}`;
+}
+function task(){
+ const {menu,tasks}=cur(),base=tasks[session.index];
+ session.order ||= {};
+ const order=session.order;
+ if(base.id==='confirm'&&order.awaitingCorrection){
+  const allowedCategories=session.grade===7?['meal','drink']:session.grade===8?['meal']:['meal','side'];
+  const soldOut=order.meal||menu.food;
+  const items=menu.items.filter(x=>allowedCategories.includes(x.category)&&!(session.grade===9&&x.name===soldOut)).map(x=>({name:x.name,category:x.category}));
+  if(menu.ingredient)items.push({name:menu.ingredient,category:'ingredient'});
+  const field=session.grade===7?'meal or drink':session.grade===8?'meal or ingredient request':'replacement or ingredient request';
+  const example=session.grade===7?items.find(x=>x.category==='drink')?.name:items.find(x=>x.category==='meal'||x.category==='side')?.name;
+  const orderField=session.grade===9?'replacement':'meal';
+  const model=session.grade===7?`Please change my drink to ${example||menu.drink}.`:`Please change my ${orderField} to ${example||menu.food}.`;
+  const frame=session.grade===7?'Please change my meal or drink to ___.':`Please change my ${orderField} to ___. / Please leave out ___.`;
+  const goal=session.grade===7?'告訴店員要更改哪一份餐點或飲料。':session.grade===8?'告訴店員要更改餐點，或取消哪一項配料。':'告訴店員要更改哪一項替代餐點，或取消哪一項配料。';
+  const keywords=session.grade===7?'change · meal · drink':'change · meal · without · ingredient';
+  return {...base,id:'repair',goal,prompt:`No problem. Would you like to change the ${field}?`,concept:'Which part of the order should change?',keywords,starter:'Please change…',frame,model,requirements:{kind:'update',items},target:[]};
+ }
+ if(base.id==='price'){
+  const item=order.meal;
+  if(item)return {...base,goal:`詢問 ${item} 的價格。`,prompt:`Anything you would like to know about the ${item}?`,model:`How much does the ${item} cost?`,requirements:{kind:'price',item,items:menu.items.map(x=>x.name),otherItems:menu.items}};
+  const meals=menu.items.filter(x=>x.category==='meal').map(x=>x.name);
+  return {...base,goal:'詢問菜單上餐點的價格。',prompt:'Would you like to ask about the price of a meal?',model:'How much does a meal cost?',requirements:{kind:'price',items:meals,otherItems:menu.items}};
+ }
+ if(base.id==='alternative'){
+  const soldOut=order.meal||menu.food;
+  const replacements=menu.items.filter(x=>x.category!=='drink'&&x.name!==soldOut).map(x=>x.name);
+  const example=replacements[0]||menu.extra;
+  const article=['pasta','soup','fries','tomato soup','grilled chicken'].includes(example)||/s$/.test(example)?'some':/^[aeiou]/i.test(example)?'an':'a';
+  return {...base,goal:`原本的 ${soldOut} 售完，從菜單選一項替代餐點。`,prompt:`I'm sorry, the ${soldOut} is sold out. Would you like something else?`,keywords:`${replacements.join(' / ')} · instead`,model:`Could I have ${article} ${example} instead?`,requirements:{kind:'alternative',items:replacements,exclude:[soldOut],slot:'replacement'},target:[[replacements],['instead']]};
+ }
+ if(base.id==='request'){
+  const item=session.grade===9?order.replacement:order.meal;
+  const ingredient=order.without||menu.ingredient;
+  const dish=item|| (session.grade===9?'replacement dish':'meal');
+  return {...base,goal:`要求 ${dish} 不要加 ${ingredient}。`,prompt:`The ${dish} comes with ${ingredient}. Any special requests?`,model:`Could I have ${item?`the ${item}`:'it'} without ${ingredient}?`,requirements:{kind:'without',item:ingredient}};
+ }
+ if(base.id==='confirm'){
+  if(session.grade===7){
+   const items=[];
+   if(order.meal)items.push(orderItemPhrase(order.meal,'meal'));
+   if(order.drink)items.push(orderItemPhrase(order.drink,'drink'));
+   if(items.length===2)return {...base,prompt:`Your order is ${items.join(' and ')}. Is that right?`};
+   if(order.meal&&order.drinkStatus==='declined')return {...base,prompt:`Your order is ${items[0]} with no drink. Is that right?`};
+   if(order.drinkStatus==='declined')return {...base,prompt:`You declined a drink, but no meal has been added. Is that right?`};
+   if(order.meal)return {...base,prompt:`Your order is ${items[0]}. No drink has been added yet. Is that right?`};
+   if(order.drink)return {...base,prompt:`Your order includes ${items[0]}. No meal has been added yet. Is that right?`};
+   return {...base,prompt:`I don't have a meal or drink on the order yet. Is that right?`};
+  }
+  if(session.grade===8){
+   const meal=order.meal?(order.quantity?`${order.quantity} ${pluralOrderItem(order.meal)}`:orderItemPhrase(order.meal,'meal')):'';
+   const special=order.without?`without ${order.without}`:'';
+   if(meal&&special)return {...base,prompt:`Your order is ${meal} ${special}. Is that correct?`};
+   if(meal)return {...base,prompt:`Your order is ${meal}. No special request has been recorded. Is that correct?`};
+   if(special)return {...base,prompt:`You asked to leave out ${order.without}, but no meal has been recorded. Is that correct?`};
+   return {...base,prompt:`No meal or special request has been recorded yet. Is that correct?`};
+  }
+  const replacement=order.replacement?orderItemPhrase(order.replacement,menu.items.find(x=>x.name===order.replacement)?.category||'meal'):'';
+  const special=order.without?`without ${order.without}`:'';
+  if(replacement&&special)return {...base,prompt:`Your replacement is ${replacement}, ${special}. Is everything correct?`};
+  if(replacement)return {...base,prompt:`Your replacement is ${replacement}. No special request has been recorded. Is everything correct?`};
+  if(special)return {...base,prompt:`You asked to leave out ${order.without}, but no replacement has been recorded. Is everything correct?`};
+  return {...base,prompt:`No replacement or special request has been recorded yet. Is everything correct?`};
+ }
+ return base;
+}
 function beginTask(){msg('mochi',task().prompt);save();}
 function home(){stopVoice();aiConsent=false;session=null;renderHome();}
 function renderHome(){const old=read(STORAGE,null);$('app').innerHTML=`<section class="hero"><div><p class="eyebrow">Your little English companion</p><h1>Small steps.<br>Big conversations<span class="dot">.</span></h1><p>和 Mochi 一起練習英文點餐！先自己試試看，需要時才獲得提示，最後在新餐廳獨立完成任務。</p></div><div class="heroart"><div class="orbit"></div>${mascot(false)}<div class="bubble one">What would you like? ☕</div><div class="bubble two">I can do it! ✦</div></div></section><div class="sectionhead"><div><p class="eyebrow">01 / Choose your level</p><h2>選擇你的學習年級</h2></div><span class="small muted">每個年級 3 個情境</span></div><div class="grades">${[[7,'First order','基本點餐、飲料與訂單確認','BEGINNER'],[8,'Make it yours','數量、價格與特殊需求','INTERMEDIATE'],[9,'Real-life challenge','餐點售完、替代選擇、多輪確認','ADVANCED']].map(([g,t,d,l])=>`<button class="grade ${selected===g?'selected':''}" data-grade="${g}" aria-pressed="${selected===g}"><div class="selectmark">${selected===g?'✓':''}</div><span class="num">G${g}</span> <span class="tag">${l}</span><h3>${t}</h3><p>${d}</p></button>`).join('')}</div><div class="startrow"><label>學號 Student ID <input id="studentId" maxlength="32" placeholder="例如 S01" autocomplete="off" value="${esc(read(STUDENT,''))}"></label><div class="actions">${old&&!old.done?'<button id="resume" class="secondary">繼續上次進度</button>':''}<button id="start" class="primary">開始學習 →</button></div></div><p class="notice">請輸入老師提供的學號（英文、數字），排行榜會顯示學號，不要填寫真實姓名。前後測不提供提示；練習階段可使用動態鷹架。${storageError?' 瀏覽器儲存不可用，請匯出紀錄。':''}</p>`;document.querySelectorAll('[data-grade]').forEach(b=>b.onclick=()=>{selected=+b.dataset.grade;document.querySelectorAll('[data-grade]').forEach(x=>{x.classList.toggle('selected',+x.dataset.grade===selected);x.setAttribute('aria-pressed',+x.dataset.grade===selected);x.querySelector('.selectmark').textContent=+x.dataset.grade===selected?'✓':'';});});$('start').onclick=()=>{const sid=$('studentId').value.trim();if(!ID_RULE.test(sid)){alert('請輸入學號（1–32 個英文字母、數字、- _ .）。');$('studentId').focus();return;}if(old&&!old.done&&!confirm('開始新學習會取代尚未完成的進度。確定嗎？'))return;if(serverAI&&!confirm('AI 評估模式會將你的英文回答與任務內容傳送至 OpenAI API。請勿輸入個人資料。是否繼續？'))return;aiConsent=serverAI;try{localStorage.setItem(STUDENT,JSON.stringify(sid))}catch{}session=createSession(selected,sid);beginTask();render();};if($('resume'))$('resume').onclick=()=>{if(serverAI&&!confirm('AI 評估模式會將英文回答與任務內容傳送至 OpenAI API。是否繼續？'))return;aiConsent=serverAI;session=old;render();};}
-const foodIcon=s=>({burger:'🍔',sandwich:'🥪',pizza:'🍕',taco:'🌮',pasta:'🍝',salad:'🥗',soup:'🍲',fries:'🍟',tea:'🍵',lemonade:'🍋','orange juice':'🍊','apple juice':'🍎'}[s]||'🍴');
-function render(){if(!session){renderHome();return;}if(session.done){renderDone();return;}if(session.between){renderBetween();return;}const {menu,tasks}=cur(),t=task(),practice=session.phase===1,st=stats(session,session.phase),total=stats(session);const messages=session.messages.filter(x=>x.phase===session.phase);const soldOut=session.grade===9&&session.index>0; const voiceAvail=!!(window.SpeechRecognition||window.webkitSpeechRecognition);$('app').innerHTML=`<div class="progress-top"><div class="phases">${phaseNames.map((p,i)=>`<div class="phase ${i===session.phase?'current':i<session.phase?'complete':''}"><span>STEP 0${i+1}</span>${esc(p)}</div>`).join('')}</div><div class="actions"><span class="tag" id="timer">⏱ ${clock(session)}</span><span class="tag">G${session.grade} · ${session.index+1}/${tasks.length}</span></div></div><div class="layout"><aside class="leftcol"><section class="panel"><div class="menuhead"><p class="eyebrow">Today's menu</p><h2>${esc(menu.name)}</h2><div class="small muted">Look, choose, order.</div></div><div class="panelpad">${[[menu.food,menu.price],[menu.extra,menu.price+1],[menu.drink,3]].map(([name,price])=>`<div class="menuitem"><div class="itemleft"><div class="foodicon">${foodIcon(name)}</div><div><div class="menuname">${esc(name)}</div>${soldOut&&name===menu.food?'<span class="small danger">Sold out</span>':''}</div></div><span class="price">$${price}</span></div>`).join('')}</div></section><div class="space"></div><section class="panel panelpad"><p class="eyebrow">Your mission</p><h3>任務進度</h3><div class="tasklist">${tasks.map((x,i)=>`<div class="taskrow ${i===session.index?'active':i<session.index?'done':''}"><span class="circle">${i<session.index?'✓':i+1}</span>${esc(x.title)}</div>`).join('')}</div></section></aside><section class="panel chat"><div class="chathead">${mascot()}<div><h3>Mochi</h3><div class="status">● Your café companion</div></div><div class="spacer"></div><button class="ghost" id="sayPrompt" title="朗讀店員問題">🔊 朗讀</button></div><div class="goal"><strong>YOUR TASK　</strong>${esc(t.goal)}</div><div class="messages" id="messages" role="log" aria-live="polite">${messages.map((m,i)=>`<div class="message ${esc(m.role)}">${m.role==='mochi'?mascot():''}<div class="messagebody"><div class="who">${m.role==='user'?'You':m.role==='system'?'Learning support':'Mochi'}</div><div class="text">${esc(m.text)}</div>${m.role==='mochi'?`<button class="speak" data-speak="${i}">🔊 Listen</button>`:''}</div></div>`).join('')}${busy?'<div class="small muted">Mochi is checking your answer…</div>':''}</div><div class="composer"><label class="sr" for="answer">English response</label><textarea id="answer" maxlength="500" placeholder="Type your English response here…" ${busy?'disabled':''}></textarea><div class="composebottom"><div class="actions"><button id="mic" class="ghost" ${!voiceAvail||busy?'disabled':''}>🎙 ${listening?'停止錄音':'語音輸入'}</button><button id="skip" class="ghost" ${busy?'disabled':''}>跳過</button></div><button id="send" class="primary" ${busy?'disabled':''}>送出 →</button></div><div id="voiceStatus" class="notice" role="status">${voiceAvail?'語音轉文字後可修正，再自行送出。':'此瀏覽器不支援語音辨識，請使用 Chrome 或 Edge 或直接輸入。'}</div></div></section><aside class="rightcol"><section class="panel panelpad support"><p class="eyebrow">Adaptive support</p><h3>鷹架提示</h3><div class="leveltitle"><strong>${practice?'L'+session.level+' · '+levels[session.level]:'Independent mode'}</strong><span class="small muted">${practice?session.level+'/4':'無提示'}</span></div><div class="ladder">${[0,1,2,3,4].map(i=>`<span class="${i<=session.level&&practice?'on':''}"></span>`).join('')}</div><div class="hintbox">${practice?session.level?esc(supportText(t,session.level)):'Try it yourself first. You’ve got this!':'請獨立完成。這個階段不提供答題提示。'}</div>${practice?`<button class="secondary" id="hint" style="width:100%" ${busy||session.level>=4?'disabled':''}>💡 ${session.level?'再多一點提示':'我需要提示'}</button><p class="notice">提示由關鍵字逐步加強，成功後撤除。完整示範需先嘗試。</p>`:'<p class="notice">答案將在學習紀錄中呈現。測驗期間不顯示正誤。</p>'}</section><div class="space"></div><section class="panel panelpad"><p class="eyebrow">Learning journey</p><h3>學習歷程</h3><div class="metrics"><div class="metric"><b>${st.total}/${tasks.length}</b><span>本階段已完成</span></div><div class="metric"><b>${total.hints+session.hints}</b><span>提示使用次數</span></div><div class="metric"><b>${total.attempts+session.attempts}</b><span>累計嘗試次數</span></div><div class="metric"><b>${session.results.length}</b><span>累計完成任務</span></div></div><p class="notice">${serverAI&&aiConsent?'AI 評估模式（失敗時回退規則）':'規則評估模式 · 非生成式 AI'}</p></section></aside></div>`;const log=$('messages');log.scrollTop=log.scrollHeight;$('sayPrompt').onclick=()=>speak(t.prompt);document.querySelectorAll('[data-speak]').forEach(b=>b.onclick=()=>speak(messages[+b.dataset.speak].text));$('send').onclick=submit;$('answer').oninput=()=>{if(inputSource==='voice')inputSource='voice-edited';};$('answer').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();submit();}};$('mic').onclick=voice;$('skip').onclick=skip;if($('hint'))$('hint').onclick=requestHint;}
+const foodIcon=s=>({burger:'🍔',sandwich:'🥪',pizza:'🍕',taco:'🌮',pasta:'🍝',salad:'🥗',soup:'🍲',fries:'🍟',tea:'🍵',lemonade:'🍋','orange juice':'🍊','apple juice':'🍎','chicken wrap':'🌯','tomato soup':'🍲',water:'💧','chicken nuggets':'🍗','onion rings':'🧅','iced tea':'🧊','grilled chicken':'🍗','fruit cup':'🍓',milk:'🥛'}[s]||'🍴');
+function render(){if(!session){renderHome();return;}if(session.done){renderDone();return;}if(session.between){renderBetween();return;}const {menu,tasks}=cur(),t=task(),practice=session.phase===1,st=stats(session,session.phase),total=stats(session);const messages=session.messages.filter(x=>x.phase===session.phase);const soldOut=session.grade===9&&session.index>0?(session.order?.meal||menu.food):null; const voiceAvail=!!(window.SpeechRecognition||window.webkitSpeechRecognition);$('app').innerHTML=`<div class="progress-top"><div class="phases">${phaseNames.map((p,i)=>`<div class="phase ${i===session.phase?'current':i<session.phase?'complete':''}"><span>STEP 0${i+1}</span>${esc(p)}</div>`).join('')}</div><div class="actions"><span class="tag" id="timer">⏱ ${clock(session)}</span><span class="tag">G${session.grade} · ${session.index+1}/${tasks.length}</span></div></div><div class="layout"><aside class="leftcol"><section class="panel"><div class="menuhead"><p class="eyebrow">Today's menu</p><h2>${esc(menu.name)}</h2><div class="small muted">Look, choose, order.</div></div><div class="panelpad">${menu.items.map(({name,price})=>`<div class="menuitem"><div class="itemleft"><div class="foodicon">${foodIcon(name)}</div><div><div class="menuname">${esc(name)}</div>${soldOut&&name===soldOut?'<span class="small danger">Sold out</span>':''}</div></div><span class="price">$${price}</span></div>`).join('')}</div></section><div class="space"></div><section class="panel panelpad"><p class="eyebrow">Your mission</p><h3>任務進度</h3><div class="tasklist">${tasks.map((x,i)=>`<div class="taskrow ${i===session.index?'active':i<session.index?'done':''}"><span class="circle">${i<session.index?'✓':i+1}</span>${esc(x.title)}</div>`).join('')}</div></section></aside><section class="panel chat"><div class="chathead">${mascot()}<div><h3>Mochi</h3><div class="status">● Your café companion</div></div><div class="spacer"></div><button class="ghost" id="sayPrompt" title="朗讀店員問題">🔊 朗讀</button></div><div class="goal"><strong>YOUR TASK　</strong>${esc(t.goal)}</div><div class="messages" id="messages" role="log" aria-live="polite">${messages.map((m,i)=>`<div class="message ${esc(m.role)}">${m.role==='mochi'?mascot():''}<div class="messagebody"><div class="who">${m.role==='user'?'You':m.role==='system'?'Learning support':'Mochi'}</div><div class="text">${esc(m.text)}</div>${m.role==='mochi'?`<button class="speak" data-speak="${i}">🔊 Listen</button>`:''}</div></div>`).join('')}${busy?'<div class="small muted">Mochi is checking your answer…</div>':''}</div><div class="composer"><label class="sr" for="answer">English response</label><textarea id="answer" maxlength="500" placeholder="Type your English response here…" ${busy?'disabled':''}></textarea><div class="composebottom"><div class="actions"><button id="mic" class="ghost" ${!voiceAvail||busy?'disabled':''}>🎙 ${listening?'停止錄音':'語音輸入'}</button><button id="skip" class="ghost" ${busy?'disabled':''}>跳過</button></div><button id="send" class="primary" ${busy?'disabled':''}>送出 →</button></div><div id="voiceStatus" class="notice" role="status">${voiceAvail?'語音轉文字後可修正，再自行送出。':'此瀏覽器不支援語音辨識，請使用 Chrome 或 Edge 或直接輸入。'}</div></div></section><aside class="rightcol"><section class="panel panelpad support"><p class="eyebrow">Adaptive support</p><h3>鷹架提示</h3><div class="leveltitle"><strong>${practice?'L'+session.level+' · '+levels[session.level]:'Independent mode'}</strong><span class="small muted">${practice?session.level+'/4':'無提示'}</span></div><div class="ladder">${[0,1,2,3,4].map(i=>`<span class="${i<=session.level&&practice?'on':''}"></span>`).join('')}</div><div class="hintbox">${practice?session.level?esc(supportText(t,session.level)):'Try it yourself first. You’ve got this!':'請獨立完成。這個階段不提供答題提示。'}</div>${practice?`<button class="secondary" id="hint" style="width:100%" ${busy||session.level>=4?'disabled':''}>💡 ${session.level?'再多一點提示':'我需要提示'}</button><p class="notice">提示由關鍵字逐步加強，成功後撤除。完整示範需先嘗試。</p>`:'<p class="notice">答案將在學習紀錄中呈現。測驗期間不顯示正誤。</p>'}</section><div class="space"></div><section class="panel panelpad"><p class="eyebrow">Learning journey</p><h3>學習歷程</h3><div class="metrics"><div class="metric"><b>${st.total}/${tasks.length}</b><span>本階段已完成</span></div><div class="metric"><b>${total.hints+session.hints}</b><span>提示使用次數</span></div><div class="metric"><b>${total.attempts+session.attempts}</b><span>累計嘗試次數</span></div><div class="metric"><b>${session.results.length}</b><span>累計完成任務</span></div></div><p class="notice">${serverAI&&aiConsent?'AI 評估模式（失敗時回退規則）':'規則評估模式 · 非生成式 AI'}</p></section></aside></div>`;const log=$('messages');log.scrollTop=log.scrollHeight;$('sayPrompt').onclick=()=>speak(t.prompt);document.querySelectorAll('[data-speak]').forEach(b=>b.onclick=()=>speak(messages[+b.dataset.speak].text));$('send').onclick=submit;$('answer').oninput=()=>{if(inputSource==='voice')inputSource='voice-edited';};$('answer').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();submit();}};$('mic').onclick=voice;$('skip').onclick=skip;if($('hint'))$('hint').onclick=requestHint;}
 function speak(text){if(!('speechSynthesis'in window)){alert('瀏覽器不支援語音朗讀。');return;}speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='en-US';u.rate=.88;speechSynthesis.speak(u);}
 function stopVoice(){if(recognition){try{recognition.abort();}catch{}recognition=null;}listening=false;if('speechSynthesis'in window)speechSynthesis.cancel();}
 function voice(){if(listening&&recognition){recognition.stop();return;}const R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R)return;recognition=new R();recognition.lang='en-US';recognition.interimResults=false;recognition.maxAlternatives=1;const status=$('voiceStatus'),btn=$('mic');recognition.onstart=()=>{listening=true;btn.textContent='■ 停止錄音';status.textContent='正在聆聽…';};recognition.onresult=e=>{const transcript=e.results[0][0].transcript;if($('answer')){$('answer').value=transcript;inputSource='voice';status.textContent='已辨識：請確認文字內容，必要時修正後送出。';}makeEvent(session,'voice_transcript',{confidence:e.results[0][0].confidence});save();};recognition.onerror=e=>{if($('voiceStatus'))status.textContent='無法辨識（'+e.error+'），請重試或改用鍵盤。這不算答錯。';if(session){makeEvent(session,'voice_error',{error:e.error});save();}};recognition.onend=()=>{listening=false;if($('mic'))$('mic').textContent='🎙 語音輸入';};try{recognition.start();}catch{status.textContent='無法啟動麥克風，請檢查權限。';}}
 function requestHint(){if(busy)return;const draft=$('answer').value;const h=hint(session,task());if(h){msg('system',h.blocked?h.text:`L${h.level} · ${levels[h.level]}\n${h.text}`);save();render();$('answer').value=draft;$('answer').focus();}}
-async function evaluate(text,t){if(serverAI&&aiConsent){try{const res=await fetch('/api/assess',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text,task:t,grade:session.grade})});if(res.ok){const data=await res.json();if(['pass','retry'].includes(data.result)&&Object.hasOwn(feedback,data.code))return data;}}catch{} }return {...assessLocal(text,t),mode:serverAI&&aiConsent?'local-fallback':'local'};}
-async function submit(){if(busy||!session||session.done||session.between)return;const text=$('answer').value.trim();if(!text){$('answer').focus();return;}const source=inputSource;inputSource='text';stopVoice();const t=task(),activeId=session.id;busy=true;msg('user',text);render();const a=await evaluate(text,t);if(!session||session.id!==activeId){busy=false;return;}const out=record(session,t,text,a,source,a.mode||'ai');busy=false;if(out.finished){if(session.phase===1)msg('mochi',out.feedback);finish(session,t,out.passed,false,out.keywords);if(!session.between&&!session.done)beginTask();}else{msg('mochi',out.feedback);if(out.concept)msg('mochi',out.concept);if(out.hint&&!out.hint.blocked)msg('system',`L${out.hint.level} · ${levels[out.hint.level]}\n${out.hint.text}`);if(session.retries>=5)msg('system','Take your time. You can try again, or skip this task.');}save();render();if($('answer'))$('answer').focus();}
+async function evaluate(text,t){if(t.id==='repair'||t.id==='drink'&&isDrinkDecline(text))return {...assessLocal(text,t),mode:'local'};if(wrongCategoryChoice(text,t.requirements))return {...assessLocal(text,t),mode:'local'};if(serverAI&&aiConsent){try{const res=await fetch('/api/assess',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text,task:t,grade:session.grade})});if(res.ok){const data=await res.json();if(['pass','retry'].includes(data.result)&&Object.hasOwn(feedback,data.code))return data;}}catch{} }return {...assessLocal(text,t),mode:serverAI&&aiConsent?'local-fallback':'local'};}
+async function submit(){if(busy||!session||session.done||session.between)return;const text=$('answer').value.trim();if(!text){$('answer').focus();return;}const source=inputSource;inputSource='text';stopVoice();const t=task(),activeId=session.id;busy=true;msg('user',text);render();const a=await evaluate(text,t);if(!session||session.id!==activeId){busy=false;return;}const out=record(session,t,text,a,source,a.mode||'ai');busy=false;if(out.finished){if(session.phase===1)msg('mochi',out.feedback);finish(session,t,out.passed,false,out.keywords);if(!session.between&&!session.done)beginTask();}else{msg('mochi',out.feedback);if(out.concept)msg('mochi',out.concept);if(out.hint&&!out.hint.blocked)msg('system',`L${out.hint.level} · ${levels[out.hint.level]}\n${out.hint.text}`);if(out.reprompt)beginTask();if(session.retries>=5)msg('system','Take your time. You can try again, or skip this task.');}save();render();if($('answer'))$('answer').focus();}
 function skip(){if(busy||!confirm('跳過目前任務？這會記錄為尚未完成。'))return;stopVoice();inputSource='text';makeEvent(session,'skip');finish(session,task(),false,true);if(!session.between&&!session.done)beginTask();save();render();}
 function renderBetween(){stopVoice();const next=session.phase+1;$('app').innerHTML=`<section class="panel center">${mascot(false)}<p class="eyebrow" style="margin-top:25px">Step 0${session.phase+1} complete</p><h1>${session.phase===0?'準備好進入練習了！':'換一家新餐廳試試吧！'}</h1><p>${session.phase===0?'前測已完成。現在 Mochi 會依照你的嘗試提供不同程度的提示，幫助你自己完成對話。':'練習已完成。下一個餐廳有不同的菜單，請試著不依賴提示，自己完成對話。'}</p><button id="nextPhase" class="primary">進入 ${esc(phaseNames[next])} →</button></section>`;$('nextPhase').onclick=()=>{nextPhase(session);beginTask();render();};}
 function reportHtml(s){const data=[0,1,2].map(i=>stats(s,i));const expected=curriculum(s.grade,0).tasks.length;return `<p class="eyebrow">Learning analytics</p><h2 style="margin:0">${esc(s.alias)} · G${s.grade} 學習紀錄</h2><p class="small muted">${s.done?'已完成':'進行中'} · ${esc(new Date(s.started).toLocaleString())} · 指標為情境任務達成，不是正式英語能力或發音評分。</p><div class="reportgrid">${data.map((x,i)=>`<div class="reportcard"><h3>${phaseNames[i]}</h3><div class="big">${x.passed}/${expected}</div><div class="small muted">任務達成數</div><div class="bar"><i style="width:${100*x.passed/expected}%"></i></div><p class="small">獨立首次成功 ${x.independent}　提示 ${x.hints}<br>達成但未用關鍵字 ${x.passed-x.keywords}<br>已作答/跳過 ${x.total}　總嘗試 ${x.attempts}</p></div>`).join('')}</div>${s.done?`<p><strong>前後測任務達成差：</strong> ${data[2].passed-data[0].passed>=0?'+':''}${data[2].passed-data[0].passed} 題（${Math.round(100*(data[2].passed-data[0].passed)/expected)} 個百分點）</p>`:''}<h3>各任務表現</h3><div class="tablewrap"><table><thead><tr><th>階段</th><th>任務</th><th>結果</th><th>獨立首次</th><th>嘗試</th><th>提示</th><th>最高鷹架</th><th>關鍵字</th></tr></thead><tbody>${s.results.map(r=>`<tr><td>${['Pre','Practice','Post'][r.phase]}</td><td>${esc(r.title)}</td><td>${r.skipped?'跳過':r.passed?'達成':'未達成'}</td><td>${r.independent?'✓':'—'}</td><td>${r.attempts}</td><td>${r.hints}</td><td>L${r.peak}</td><td>${r.passed?(r.keywords===false?'未使用':'✓'):'—'}</td></tr>`).join('')}</tbody></table></div><div class="actions" style="margin-top:20px"><button class="secondary" id="jsonExport">匯出完整 JSON</button><button class="secondary" id="csvExport">匯出事件 CSV</button></div><p class="notice">匯出包含文字作答與提示事件；請以匿名資料進行研究。語音僅記錄轉錄文字與辨識事件，不保存音檔。</p>`;}
 function download(name,content,type){const url=URL.createObjectURL(new Blob([content],{type}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 function cell(s){let x=String(s??'');if(/^[=+\-@\t\r]/.test(x))x="'"+x;return '"'+x.replace(/"/g,'""')+'"';}
-function bindExport(s){$('jsonExport').onclick=()=>download(`mochi-${s.id}.json`,JSON.stringify(s,null,2),'application/json');$('csvExport').onclick=()=>{const cols=['session','alias','grade','time','phase','task','taskId','type','text','source','assessment','code','level','mode','reason','from','to','passed','skipped','independent','peak','confidence','error','keywords','missing'];const rows=s.events.map(e=>({...e,session:s.id,alias:s.alias,grade:s.grade}));download(`mochi-${s.id}.csv`,'\uFEFF'+[cols.join(','),...rows.map(r=>cols.map(k=>cell(r[k])).join(','))].join('\r\n'),'text/csv;charset=utf-8');};}
+function bindExport(s){$('jsonExport').onclick=()=>download(`mochi-${s.id}.json`,JSON.stringify(s,null,2),'application/json');$('csvExport').onclick=()=>{const cols=['session','alias','grade','time','phase','task','taskId','type','text','selected','source','assessment','code','level','mode','reason','from','to','passed','skipped','independent','peak','confidence','error','keywords','missing'];const rows=s.events.map(e=>({...e,session:s.id,alias:s.alias,grade:s.grade}));download(`mochi-${s.id}.csv`,'\uFEFF'+[cols.join(','),...rows.map(r=>cols.map(k=>cell(r[k])).join(','))].join('\r\n'),'text/csv;charset=utf-8');};}
 function renderDone(){$('app').innerHTML=`<section class="panel panelpad" style="max-width:1000px;margin:10px auto"><div style="text-align:center;padding:20px">${mascot(false)}<h1 style="margin:20px 0 0">You did it! 🎉</h1><p class="muted">你完成了 Mochi 的英文點餐挑戰。</p></div><div id="myRank"></div>${reportHtml(session)}<div class="actions" style="margin-top:20px"><button class="primary" id="again">開始新的學習</button></div></section>`;bindExport(session);$('again').onclick=home;showMyRank(session);}
 function showReport(){const active=session||read(STORAGE,null);if(active&&!active.done&&!active.between&&active.phase!==1){alert('測驗進行中，請先完成本階段再查看紀錄。');return;}const current=active;const archive=read(ARCHIVE,[]);const list=[...(current?[current]:[]),...archive.filter(x=>x.id!==current?.id).reverse()];if(!list.length){$('modalContent').innerHTML='<h2>學習紀錄</h2><p>還沒有學習紀錄，開始第一個任務吧！</p>';}else{const pick=id=>{const s=list.find(x=>x.id===id)||list[0];$('modalContent').innerHTML=`<label class="small muted">選擇紀錄 <select id="reportSelect">${list.map(x=>`<option value="${esc(x.id)}" ${x.id===s.id?'selected':''}>${esc(x.alias)} · G${x.grade} · ${esc(new Date(x.started).toLocaleDateString())}</option>`).join('')}</select></label><div class="space"></div>${reportHtml(s)}`;$('reportSelect').onchange=e=>pick(e.target.value);bindExport(s);};pick(list[0].id);}$('modal').showModal();}
 $('reportBtn').onclick=showReport;$('rankBtn').onclick=()=>showLeaderboard(session?.grade||selected);$('closeModal').onclick=()=>$('modal').close();$('homeBtn').onclick=()=>{if(busy)return;save();home();};document.querySelector('.brand').onclick=e=>{e.preventDefault();if(!busy){save();home();}};

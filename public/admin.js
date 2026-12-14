@@ -64,13 +64,13 @@ function render(){
 
 async function detail(id){
  const {session:s,duration,qualified}=await api('/api/admin/session?id='+encodeURIComponent(id));
- const attempts=(s.events||[]).filter(e=>e.type==='attempt');
+ const attempts=(s.events||[]).filter(e=>['attempt','order_correction','order_correction_attempt','order_update'].includes(e.type));
  const title=(p,i)=>curriculum(s.grade,p).tasks[i]?.title||'';
  $('modalContent').innerHTML=`<p class="eyebrow">Student detail</p><h2 style="margin:0;outline:none" tabindex="-1" autofocus>${esc(s.studentId)} · G${s.grade}</h2>
  <p class="small muted">${s.done?`完成 · 用時 ${fmtTime(duration)} · ${qualified?'上榜':'未上榜'}`:'進行中'} · 開始 ${esc(new Date(s.started).toLocaleString())}</p>
  ${studentInsight(s,full)}
  <h3>各任務結果</h3><div class="tablewrap"><table><thead><tr><th>階段</th><th>任務</th><th>結果</th><th>關鍵字</th><th>獨立首次</th><th>嘗試</th><th>提示</th><th>最高鷹架</th></tr></thead><tbody>${(s.results||[]).map(r=>`<tr><td>${PHASES[r.phase]}</td><td>${esc(r.title)}</td><td>${r.skipped?'跳過':r.passed?'達成':'未達成'}</td><td>${r.passed?(r.keywords===false?'未使用':'✓'):'—'}</td><td>${r.independent?'✓':'—'}</td><td>${r.attempts}</td><td>${r.hints}</td><td>L${r.peak}</td></tr>`).join('')}</tbody></table></div>
- <h3>作答紀錄</h3><div class="tablewrap"><table class="transcript"><thead><tr><th>時間</th><th>階段</th><th>任務</th><th>學生回答</th><th>判定</th><th>缺少關鍵字</th></tr></thead><tbody>${attempts.map(e=>`<tr><td class="small">${esc(new Date(e.time).toLocaleTimeString())}</td><td>${PHASES[e.phase]}</td><td>${esc(title(e.phase,e.task))}</td><td>${esc(e.text)}</td><td>${e.assessment==='pass'?'✓ ':'✗ '}${esc(CODE_LABEL[e.code]||e.code)}${e.mode&&e.mode!=='local'?` <span class="small muted">(${esc(e.mode)})</span>`:''}</td><td>${esc(e.missing||'')}</td></tr>`).join('')||'<tr><td colspan="6" class="muted">尚無作答</td></tr>'}</tbody></table></div>
+ <h3>作答紀錄</h3><div class="tablewrap"><table class="transcript"><thead><tr><th>時間</th><th>階段</th><th>任務</th><th>學生回答</th><th>判定</th><th>缺少關鍵字</th></tr></thead><tbody>${attempts.map(e=>{const decision=e.type==='order_correction'?'要求修改訂單':e.type==='order_update'?`訂單已更新：${esc(e.selected)}`:e.type==='order_correction_attempt'?'修改內容未辨認':`${e.assessment==='pass'?'✓ ':'✗ '}${esc(CODE_LABEL[e.code]||e.code)}`;return `<tr><td class="small">${esc(new Date(e.time).toLocaleTimeString())}</td><td>${PHASES[e.phase]}</td><td>${esc(title(e.phase,e.task))}</td><td>${esc(e.text)}</td><td>${decision}${e.mode&&e.mode!=='local'?` <span class="small muted">(${esc(e.mode)})</span>`:''}</td><td>${esc(e.missing||'')}</td></tr>`;}).join('')||'<tr><td colspan="6" class="muted">尚無作答</td></tr>'}</tbody></table></div>
  <div class="actions" style="margin-top:18px"><button class="ghost danger" id="del">刪除這筆紀錄</button></div>`;
  $('del').onclick=async()=>{if(!confirm(`刪除 ${s.studentId} 的這筆紀錄？`))return;await api('/api/admin/delete',{method:'POST',body:JSON.stringify({id})});$('modal').close();load();};
  if(!$('modal').open)$('modal').showModal();
@@ -81,7 +81,7 @@ function cell(s){let x=String(s??'');if(/^[=+\-@\t\r]/.test(x))x="'"+x;return '"
 async function exportJson(){const {sessions}=await api('/api/admin/sessions?full=1');download(`mochi-all-${Date.now()}.json`,JSON.stringify(sessions,null,2),'application/json');}
 async function exportCsv(){
  const {sessions}=await api('/api/admin/sessions?full=1');
- const cols=['session','studentId','grade','duration','qualified','time','phase','task','taskId','type','text','source','assessment','code','keywords','missing','level','mode','reason','from','to','passed','skipped','independent','peak','confidence','error'];
+ const cols=['session','studentId','grade','duration','qualified','time','phase','task','taskId','type','text','selected','source','assessment','code','keywords','missing','level','mode','reason','from','to','passed','skipped','independent','peak','confidence','error'];
  const rows=sessions.flatMap(s=>(s.events||[]).map(e=>({...e,session:s.id,studentId:s.studentId,grade:s.grade,duration:s.duration==null?'':Math.round(s.duration),qualified:s.qualified})));
  download(`mochi-all-${Date.now()}.csv`,'﻿'+[cols.join(','),...rows.map(r=>cols.map(k=>cell(r[k])).join(','))].join('\r\n'),'text/csv;charset=utf-8');
 }

@@ -20,10 +20,10 @@ for(const t of curriculum(7,1).tasks.slice(1)){E.record(s,t,t.model,E.assessLoca
  fail("No, that's wrong",conf,'confirm');fail('not right',conf,'confirm');
  const [qty,price,req]=curriculum(8,1).tasks; // burger, onions
  pass('Two burgers',qty);pass('2 burger please',qty);fail('three burgers please',qty,'quantity');fail('a burger please',qty,'quantity');
- pass("What's the cost?",price);assert.deepEqual(E.targetCheck("What's the cost?",price),['how much / price']);pass('how much',price);fail('I like burgers',price,'price');
+ pass("What's the cost?",price);assert.deepEqual(E.targetCheck("What's the cost?",price),['how much / price / cost']);pass('how much',price);fail('I like burgers',price,'price');
  pass('Hold the onions',req);assert.deepEqual(E.targetCheck('Hold the onions',req),['without / no']);pass('No onions',req);fail('Extra onions please',req,'without');
  const close=curriculum(9,1).tasks[3];
- pass('Perfect, thanks!',close);pass('Thank you',close);fail('Yes',close,'thanks');fail('No, thanks',close,'confirm');
+ pass('Perfect, thanks!',close);pass('Yes, thank you',close);fail('Thank you',close,'confirm');fail('Yes',close,'thanks');fail('No, thanks',close,'confirm');
  // keyword flag is stored on the result; still counts as passed.
  const s2=E.createSession(7,'S02');const t0=curriculum(7,0).tasks[0];const out=E.record(s2,t0,'I want a sandwich',E.assessLocal('I want a sandwich',t0),'text','local');
  assert.equal(out.passed,true);assert.equal(out.keywords,false);E.finish(s2,t0,out.passed,false,out.keywords);assert.equal(s2.results[0].keywords,false);assert.equal(s2.results[0].passed,true);

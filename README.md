@@ -18,9 +18,11 @@ G7–G9 · Ordering Food at a Restaurant · Adaptive Scaffolding
    python3 server.py
    ```
 
-   Windows 可執行 `py server.py`。不需要 pip install。
+   Windows 可執行 `python server.py`。不需要 pip install。
 4. Chrome 開啟 http://127.0.0.1:8000 。保持 Terminal 運行；停止按 Ctrl+C。
 5. 如 8000 被占用，複製 `.env.example` 成 `.env`，將 PORT 改成 8001 並重新啟動。
+
+修改 `public/` 中的教材、程式或樣式後，localhost 版重新整理瀏覽器即可；若使用單檔 `Mochi_Demo.html`，請在專案資料夾執行 `python build_demo.py` 重新產生。
 
 ## 3. 啟用真實 AI 語意評估（選用）
 
@@ -71,6 +73,7 @@ G7：餐點、飲品、確認（每階段 3 題）。G8：數量、價格、特�
 - **排行榜**（右上 🏆）：各年級分開，依「從開始到完成三階段的總時間」排名，時間由伺服器時鐘記錄。上榜條件：沒有跳過任何任務，且遷移後測全部達成；同一學號取最佳成績。
 - **教師後台**：在 `.env` 設定 `ADMIN_PASSWORD=...` 後開啟 `/admin.html`。可看即時進度（10 秒自動更新）、三個年級排行榜、每位學生每題結果與原始作答、匯出全部 CSV/JSON、刪除單筆或全部資料（新班級開始前可清空）。
 - **評分（語意優先）**：是否達成只看意思是否正確（品項、數量、否定、確認），容許小拼字錯誤與口語說法（例如 "I want a burger"、"Yeah"、"Hold the onions"）。是否使用目標關鍵字（任務的 L1 keywords，定義於 `curriculum.js` 的 `target`）另外檢查：練習階段（Practice）必須意思正確**且**使用關鍵字才算完成；意思正確但未用關鍵字時，Mochi 提示 "Your meaning is clear — nice! Now try again using the target words: please" 並要求重試（記錄為 `keyword_retry` 事件）。前測／後測不給回饋也不要求重試：意思正確即算達成，並在紀錄中標示「未使用關鍵字」。
+- **菜單選擇與對話狀態**：點餐與飲料題接受菜單中同類別的任一品項；替代餐點不接受已售完品項。系統會記住學生選的餐點、飲料、數量與特殊要求，價格題和覆誦確認會使用學生實際選擇。確認時學生可回答「No」並指出要修改的品項，Mochi 更新訂單後再次確認。練習階段仍需達成任務意思並使用本題目標字詞；前後測不回饋，但會記錄目標字詞是否使用。
 - **部署**：`.env` 的 `HOST` 預設 `127.0.0.1`；部署讓其他裝置連線時改 `0.0.0.0`，並需 HTTPS 才能在手機/其他電腦使用麥克風。學生端送出的結果未做防竄改驗證，適合課堂競賽，不適合高風險評量。
 
 ## 7. 檔案架構
